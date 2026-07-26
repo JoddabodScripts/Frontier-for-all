@@ -434,18 +434,21 @@ The schema, RLS policies, and the SQL functions referenced throughout this
 document (`store_provider_key`, `reveal_provider_key`, `delete_provider_key`,
 `consume_rate_limit`, `check_vault_access_anomaly`,
 `purge_expired_frontier_state`, `frontier_usage_summary`) live in the Supabase
-project itself, applied by hand through the SQL editor. **Almost none of it is a
-migration file in this repository.** Everything the application code expects of
-the database (table and column names, function signatures, RLS behavior) is
-documented above and inferable from the call sites in `lib/`, `app/api/`, and
-`app/dashboard/`, but that SQL itself is not source-controlled. Point a fresh
-Supabase project at this app without first recreating the schema by hand and
-every route that touches the database will fail.
+project itself. The project does track them as migrations — `frontier_core_schema`,
+`frontier_row_level_security`, `frontier_vault_wrappers` and the rest — but
+**almost none of those migrations exist as files in this repository.** Everything
+the application code expects of the database (table and column names, function
+signatures, RLS behavior) is documented above and inferable from the call sites
+in `lib/`, `app/api/`, and `app/dashboard/`, but the SQL itself is largely not
+source-controlled. Point a fresh Supabase project at this app without first
+recreating that schema and every route that touches the database will fail.
 
-The one exception is `supabase/migrations/`, which holds changes made since,
-starting at `0001_oauth_clients_requires.sql`. It is not a full schema and
-cannot build one: it assumes everything described above already exists. Anything
-added there still has to be applied by hand, in order, the same way as the rest.
+`supabase/migrations/` holds the ones that were checked in, named with the
+version they actually carry in the project's history so the two can be lined up.
+It is not a full schema and cannot build one. The gap is worth closing by
+exporting the earlier migrations into it; until then, treat the database as the
+source of truth for schema and this document as the source of truth for what the
+schema means.
 
 Housekeeping: `purge_expired_frontier_state()` deletes expired codes, stale rate
 limit windows, and vault access rows over 30 days old. It runs daily via the

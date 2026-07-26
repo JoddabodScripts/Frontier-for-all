@@ -1,4 +1,4 @@
--- 0001_oauth_clients_requires
+-- 20260726140427_frontier_client_capability_requirements
 --
 -- What an application needs from a model, declared once at registration.
 --
@@ -15,11 +15,13 @@
 -- words before anyone approves anything. Nothing in this column is a secret: a
 -- partner publishes it to its users by declaring it.
 --
--- Note for anyone applying this by hand: as documented in docs/architecture.md,
--- this repository's Supabase schema was created through the SQL editor and is
--- not otherwise source-controlled. This file is the first migration checked in,
--- so it establishes the numbering rather than continuing it, and it assumes the
--- rest of the schema described in that document already exists.
+-- The filename is the version this migration actually carries in the project's
+-- own history, where it follows frontier_seed_bash_chat_client. The seven
+-- migrations before it are tracked in the database but were never checked in as
+-- files, so this is the first file in a series that started without them. It
+-- assumes the schema those seven built already exists; it cannot create one.
+--
+-- Applied to the frontier-for-all project on 2026-07-26.
 
 alter table public.oauth_clients
   add column if not exists requires jsonb default null;
