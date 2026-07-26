@@ -1,49 +1,789 @@
+/*
+  Frontier for All: design tokens.
+
+  The brief is the name. Frontier means open horizon and quiet expanse.
+  All means plain and unpretentious. So: paper, ink, one muted horizon accent,
+  wide margins, and nothing that asks for attention.
+*/
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Paper and ink */
+  --paper: #f7f4ee;
+  --paper-raised: #fbf9f5;
+  --paper-sunken: #f1ede4;
+  --ink: #1c1a17;
+  --ink-soft: #4a463f;
+  --ink-faint: #7d776c;
+  --ink-ghost: #a8a196;
+
+  /* One accent: dusty terracotta, the colour of a horizon late in the day */
+  --accent: #a75f42;
+  --accent-soft: #c08a72;
+  --accent-wash: #f0e4dd;
+
+  /* Muted status tones. Legible, never alarming. */
+  --status-ok: #5c6f56;
+  --status-wait: #8a7b52;
+  --status-off: #8a6a63;
+
+  --rule: #e0d9cc;
+  --rule-soft: #eae4d9;
+
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+    Georgia, "Times New Roman", serif;
+  --sans: ui-sans-serif, "Segoe UI", Inter, -apple-system, BlinkMacSystemFont,
+    "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo,
+    Consolas, monospace;
+
+  --measure: 34rem;
+  --page: 60rem;
+  --page-wide: 74rem;
+
+  --step: 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html {
-  height: 100%;
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
   margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.7;
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--serif);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.2rem, 5.5vw, 3.4rem);
+}
+h2 {
+  font-size: 1.6rem;
+}
+h3 {
+  font-size: 1.15rem;
+}
+
+p {
+  margin: 0 0 1.1em;
+  text-wrap: pretty;
 }
 
 a {
-  color: inherit;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule);
+  transition: border-color var(--step), color var(--step);
+}
+
+a:hover {
+  border-bottom-color: var(--accent);
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--mono);
+  font-size: 0.87em;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 3rem 0;
+}
+
+::selection {
+  background: var(--accent-wash);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ---------- Layout ---------- */
+
+.shell {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 0 clamp(1.5rem, 6vw, 4rem);
+}
+
+.shell-wide {
+  max-width: var(--page-wide);
+}
+
+.measure {
+  max-width: var(--measure);
+}
+
+.stack > * + * {
+  margin-top: 1.5rem;
+}
+
+.stack-tight > * + * {
+  margin-top: 0.7rem;
+}
+
+.stack-loose > * + * {
+  margin-top: 3rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.spread {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+/* ---------- Site chrome ---------- */
+
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2.2rem 0 1.6rem;
+  flex-wrap: wrap;
+}
+
+.masthead nav {
+  display: flex;
+  /* Five items is enough to run out of room on a phone, so let them wrap. */
+  flex-wrap: wrap;
+  gap: 0.7rem 1.75rem;
+  font-size: 0.83rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.masthead nav a {
+  border-bottom: 0;
+  color: var(--ink-faint);
+}
+
+.masthead nav a:hover {
+  color: var(--ink);
+}
+
+.colophon {
+  margin-top: 7rem;
+  padding: 2rem 0 3.5rem;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 0.85rem;
+  color: var(--ink-faint);
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.colophon a {
+  color: var(--ink-faint);
+  border-bottom: 0;
+}
+
+.colophon a:hover {
+  color: var(--ink);
+}
+
+/* ---------- Wordmark ---------- */
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-bottom: 0;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+
+.wordmark .glyph {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+}
+
+/* ---------- The horizon motif ---------- */
+
+.horizon {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--rule) 12%,
+    var(--accent-soft) 50%,
+    var(--rule) 88%,
+    transparent
+  );
+  opacity: 0.85;
+}
+
+.sky {
+  height: clamp(7rem, 22vw, 13rem);
+  border-radius: 2px;
+  background: linear-gradient(
+    to bottom,
+    #eae6dd 0%,
+    #efe6d9 42%,
+    #f2e2d2 72%,
+    #e8cdbd 92%,
+    var(--accent-soft) 100%
+  );
+  position: relative;
+  overflow: hidden;
+}
+
+.sky::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+/* ---------- Labels and small caps ---------- */
+
+.label {
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  font-weight: 500;
+}
+
+.lede {
+  font-size: 1.12rem;
+  line-height: 1.75;
+  color: var(--ink-soft);
+}
+
+.fine {
+  font-size: 0.85rem;
+  color: var(--ink-faint);
+  line-height: 1.65;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  word-break: break-all;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  font: inherit;
+  font-size: 0.93rem;
+  padding: 0.62rem 1.35rem;
+  border-radius: 2px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+  transition: background var(--step), color var(--step), border-color var(--step),
+    opacity var(--step);
   text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
+.btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-quiet {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--rule);
+}
+
+.btn-quiet:hover {
+  background: transparent;
+  color: var(--accent);
+  border-color: var(--accent-soft);
+}
+
+.btn-plain {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink-faint);
+  cursor: pointer;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  transition: color var(--step), border-color var(--step);
+}
+
+.btn-plain:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent-soft);
+}
+
+/* ---------- Fields ---------- */
+
+label.field {
+  display: block;
+}
+
+.field > .label {
+  display: block;
+  margin-bottom: 0.45rem;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="url"],
+input[type="password"],
+select,
+textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  padding: 0.6rem 0.75rem;
+  transition: border-color var(--step), background var(--step);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--accent-soft);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--paper-raised);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-ghost);
+}
+
+select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-faint) 50%),
+    linear-gradient(135deg, var(--ink-faint) 50%, transparent 50%);
+  background-position: calc(100% - 18px) calc(50% + 1px),
+    calc(100% - 13px) calc(50% + 1px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 2.4rem;
+}
+
+/* ---------- Code blocks ---------- */
+
+.codeblock {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-sunken);
+  overflow: hidden;
+}
+
+.codeblock-bar {
+  padding: 0.55rem 1rem;
+  border-bottom: 1px solid var(--rule-soft);
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+}
+
+.codeblock pre {
+  margin: 0;
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+  line-height: 1.6;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  tab-size: 2;
+}
+
+/* ---------- Choices ---------- */
+
+.choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.choices > legend {
+  padding: 0;
+  margin-bottom: 0.9rem;
+}
+
+.choice {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  padding: 0.55rem 0;
+  cursor: pointer;
+}
+
+.choice input[type="radio"] {
+  width: auto;
+  flex: none;
+  margin-top: 0.3rem;
+  accent-color: var(--accent);
+}
+
+.choice-title {
+  display: block;
+}
+
+.choice-detail {
+  display: block;
+  margin: 0.15rem 0 0;
+  max-width: 30rem;
+}
+
+.choice-body {
+  padding: 0.9rem 0 0 1.45rem;
+  border-top: 1px solid var(--rule-soft);
+  margin-top: 0.9rem;
+}
+
+/* ---------- Panels and rows ---------- */
+
+.panel {
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  background: var(--paper-raised);
+  padding: clamp(1.25rem, 3vw, 1.9rem);
+}
+
+.rows {
+  border-top: 1px solid var(--rule-soft);
+}
+
+.rows > li,
+.rows > div {
+  border-bottom: 1px solid var(--rule-soft);
+  padding: 1.15rem 0;
+}
+
+ul.rows,
+ul.bare {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.empty {
+  color: var(--ink-faint);
+  font-size: 0.93rem;
+  padding: 1.5rem 0;
+}
+
+/* ---------- Status marks ---------- */
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+}
+
+.mark::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.mark-ok {
+  color: var(--status-ok);
+}
+.mark-wait {
+  color: var(--status-wait);
+}
+.mark-off {
+  color: var(--status-off);
+}
+
+/* ---------- Notices ---------- */
+
+.notice {
+  border-left: 2px solid var(--accent-soft);
+  padding: 0.15rem 0 0.15rem 1rem;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.notice-quiet {
+  border-left-color: var(--rule);
+  color: var(--ink-faint);
+}
+
+/* ---------- Log table ---------- */
+
+.log {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 0.79rem;
+  color: var(--ink-soft);
+}
+
+.log th {
+  text-align: left;
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-ghost);
+  font-weight: 500;
+  padding: 0 1.5rem 0.7rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+  white-space: nowrap;
+}
+
+.log td {
+  padding: 0.75rem 1.5rem 0.75rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.log tr:last-child td {
+  border-bottom: 0;
+}
+
+.scroll-x {
+  overflow-x: auto;
+}
+
+/* ---------- Code blocks ---------- */
+
+pre.code {
+  background: var(--paper-sunken);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+  line-height: 1.6;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* ---------- Long-form prose ---------- */
+
+.prose {
+  max-width: 38rem;
+  padding-top: 2.5rem;
+}
+
+.prose h1 {
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  margin: 0 0 1.5rem;
+}
+
+.prose h2 {
+  font-size: 1.45rem;
+  margin: 3.5rem 0 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.prose h3 {
+  font-size: 1.08rem;
+  margin: 2.25rem 0 0.6rem;
+}
+
+.prose h4 {
+  font-size: 0.95rem;
+  margin: 1.75rem 0 0.5rem;
+}
+
+.prose p,
+.prose li {
+  color: var(--ink-soft);
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.2rem;
+  margin: 0 0 1.2em;
+}
+
+.prose li {
+  margin-bottom: 0.4em;
+}
+
+.prose li::marker {
+  color: var(--ink-ghost);
+}
+
+.prose strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.prose code {
+  background: var(--paper-sunken);
+  padding: 0.1em 0.35em;
+  border-radius: 2px;
+  color: var(--ink);
+}
+
+.prose pre {
+  background: var(--paper-sunken);
+  border: 1px solid var(--rule-soft);
+  border-radius: 2px;
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+  line-height: 1.6;
+  margin: 0 0 1.4em;
+}
+
+.prose pre code {
+  background: none;
+  padding: 0;
+  color: var(--ink-soft);
+}
+
+.prose blockquote {
+  margin: 0 0 1.2em;
+  border-left: 2px solid var(--accent-soft);
+  padding-left: 1rem;
+  color: var(--ink-faint);
+}
+
+.prose hr {
+  margin: 2.5rem 0;
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  margin: 0 0 1.5em;
+}
+
+.prose th {
+  text-align: left;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-ghost);
+  font-weight: 500;
+  padding: 0 1.25rem 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.prose td {
+  padding: 0.6rem 1.25rem 0.6rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+  color: var(--ink-soft);
+}
+
+.prose td:first-child {
+  white-space: nowrap;
+}
+
+/* Tables and code scroll inside their own box. The page never scrolls sideways. */
+.prose > table,
+.prose > .table-wrap {
+  display: block;
+  overflow-x: auto;
+}
+
+.prose input[type="checkbox"] {
+  width: auto;
+  margin-right: 0.4rem;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.rise-2 {
+  animation-delay: 0.09s;
+}
+.rise-3 {
+  animation-delay: 0.18s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

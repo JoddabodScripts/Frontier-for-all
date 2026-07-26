@@ -1,0 +1,77 @@
+import { proxyError } from "@/lib/oauth/errors";
+import { allowedOrigins } from "@/lib/oauth/clients";
+import { corsHeadersFor, preflightAnyRegisteredOrigin } from "@/lib/oauth/cors";
+import { authenticateAccessToken, bearerFromRequest } from "@/lib/oauth/tokens";
+import { resolveModelChoice } from "@/lib/models";
+import { getProvider } from "@/lib/providers";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function OPTIONS(request: Request) {
+  return preflightAnyRegisteredOrigin(request, "GET, OPTIONS");
+}
+
+/**
+ * GET /api/v1/models
+ *
+ * OpenAI-compatible in shape, but it returns exactly one model: the one the
+ * user chose for this app. Listing every model the provider offers would imply
+ * the partner gets to pick from them, and it does not.
+ */
+export async function GET(request: Request) {
+  const raw = bearerFromRequest(request);
+  if (!raw) {
+    return proxyError("Missing bearer token.", "invalid_request_error", 401);
+  }
+
+  const authenticated = await authenticateAccessToken(raw);
+  if (!authenticated) {
+    return proxyError("That access token is not valid.", "invalid_request_error", 401);
+  }
+
+  const { token, client } = authenticated;
+  const origin = request.headers.get("origin");
+  const origins = allowedOrigins(client);
+
+  if (origin && !origins.includes(origin)) {
+    return proxyError(
+      "This origin is not registered for the client that owns this token.",
+      "invalid_request_error",
+      403,
+    );
+  }
+
+  const cors = corsHeadersFor(origin, origins, "GET, OPTIONS");
+
+  const choice = await resolveModelChoice({
+    userId: token.user_id,
+    clientId: client.id,
+  });
+
+  if (!choice) {
+    return Response.json({ object: "list", data: [] }, { headers: cors });
+  }
+
+  const adapter = getProvider(choice.provider);
+
+  return Response.json(
+    {
+      object: "list",
+      data: [
+        {
+          id: choice.model,
+          object: "model",
+          owned_by: adapter?.label ?? choice.provider,
+          frontier: {
+            provider: choice.provider,
+            chosen_by: "user",
+            source: choice.source,
+            note: "The person who signed in picked this on their Frontier dashboard. A model named in a request body is ignored unless they turned hints on for this app.",
+          },
+        },
+      ],
+    },
+    { headers: { ...cors, "Cache-Control": "no-store" } },
+  );
+}

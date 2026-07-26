@@ -1,0 +1,17 @@
+{
+  "name": "@frontier-for-all/cli",
+  "version": "0.1.0",
+  "description": "Device flow sign in for Frontier for All. Gets a token for a terminal tool without ever handling a provider key.",
+  "type": "module",
+  "bin": {
+    "frontier": "./src/cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "license": "MIT"
+}

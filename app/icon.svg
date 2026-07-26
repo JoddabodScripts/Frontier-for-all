@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- The same mark as public/mark.svg, drawn a little heavier: a tab favicon
+       gets about sixteen pixels, and 1.25 units of stroke all but vanishes. -->
+  <rect width="24" height="24" rx="4" fill="#f7f4ee"/>
+  <circle cx="12" cy="12.5" r="5" stroke="#a75f42" stroke-width="1.6"/>
+  <path d="M1.5 15.5h21" stroke="#1c1a17" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

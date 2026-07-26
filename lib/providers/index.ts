@@ -1,0 +1,236 @@
+import { openAiCompatibleAdapter, type ProviderAdapter } from "@/lib/providers/types";
+
+/**
+ * Provider registry.
+ *
+ * All four have a free tier a person can get without a card, and all four are
+ * API key only, which is the whole reason Frontier exists: none of them offer
+ * OAuth delegation, so Frontier provides that layer and keeps the key.
+ *
+ * The model lists are curated rather than complete. Providers add models faster
+ * than any hardcoded list keeps up, and Frontier deliberately does not call a
+ * provider's model endpoint from the dashboard, because that would mean
+ * decrypting a user's key somewhere other than the proxy.
+ */
+
+export const groq: ProviderAdapter = openAiCompatibleAdapter({
+  id: "groq",
+  label: "Groq",
+  baseUrl: "https://api.groq.com/openai/v1",
+  keyHelpUrl: "https://console.groq.com/keys",
+  keyHelpText:
+    "Create a free Groq account, open the API keys page, and make a key. Groq does not ask for a card.",
+  keyPrefix: "gsk_",
+  defaultModel: "llama-3.3-70b-versatile",
+  freeTier: {
+    unit: "requests",
+    amount: 14400,
+    period: "day",
+    note: "Roughly 14,400 requests a day on Llama 3.3 70B. The most generous recurring free tier of the four.",
+  },
+  models: [
+    {
+      id: "llama-3.3-70b-versatile",
+      label: "Llama 3.3 70B",
+      note: "A good general default. Strong reasoning, generous free quota.",
+    },
+    {
+      id: "llama-3.1-8b-instant",
+      label: "Llama 3.1 8B",
+      note: "Fastest and cheapest. Good for short, simple work.",
+    },
+    {
+      id: "openai/gpt-oss-120b",
+      label: "GPT OSS 120B",
+      note: "Large open-weight model. Slower, more capable.",
+    },
+    {
+      id: "openai/gpt-oss-20b",
+      label: "GPT OSS 20B",
+      note: "Smaller sibling of the above. A balance of speed and quality.",
+    },
+    {
+      id: "moonshotai/kimi-k2-instruct",
+      label: "Kimi K2",
+      note: "Long context. Useful for reading large files.",
+    },
+    {
+      id: "qwen/qwen3-32b",
+      label: "Qwen 3 32B",
+      note: "Solid at code and multilingual text.",
+    },
+  ],
+});
+
+export const cerebras: ProviderAdapter = openAiCompatibleAdapter({
+  id: "cerebras",
+  label: "Cerebras",
+  baseUrl: "https://api.cerebras.ai/v1",
+  keyHelpUrl: "https://cloud.cerebras.ai",
+  keyHelpText:
+    "Sign up for Cerebras Cloud and create an API key. The free tier is measured in tokens a day rather than requests.",
+  keyPrefix: "csk-",
+  defaultModel: "llama-3.3-70b",
+  freeTier: {
+    unit: "tokens",
+    amount: 1_000_000,
+    period: "day",
+    note: "Roughly 1M tokens a day. Very fast inference, so a good first choice for interactive work.",
+  },
+  models: [
+    {
+      id: "llama-3.3-70b",
+      label: "Llama 3.3 70B",
+      note: "The same model as on Groq, served considerably faster.",
+    },
+    {
+      id: "llama3.1-8b",
+      label: "Llama 3.1 8B",
+      note: "Small and quick. Light on the token budget.",
+    },
+    {
+      id: "qwen-3-32b",
+      label: "Qwen 3 32B",
+      note: "Good at code. A reasonable middle option.",
+    },
+    {
+      id: "gpt-oss-120b",
+      label: "GPT OSS 120B",
+      note: "The largest option here. Spends tokens fastest.",
+    },
+  ],
+});
+
+export const mistral: ProviderAdapter = openAiCompatibleAdapter({
+  id: "mistral",
+  label: "Mistral",
+  baseUrl: "https://api.mistral.ai/v1",
+  keyHelpUrl: "https://console.mistral.ai/api-keys",
+  keyHelpText:
+    "Create a Mistral account and make an API key on the console. Choose the free experiment plan when asked.",
+  defaultModel: "mistral-small-latest",
+  freeTier: {
+    unit: "tokens",
+    amount: 1_000_000_000,
+    period: "month",
+    note: "Roughly 1B tokens a month on the free experiment plan. The largest monthly allowance of the four.",
+  },
+  models: [
+    {
+      id: "mistral-small-latest",
+      label: "Mistral Small",
+      note: "The sensible default here. Quick and capable enough for most work.",
+    },
+    {
+      id: "mistral-large-latest",
+      label: "Mistral Large",
+      note: "Their strongest general model. Slower.",
+    },
+    {
+      id: "open-mistral-nemo",
+      label: "Mistral Nemo",
+      note: "Small and open weight. Cheap on the token budget.",
+    },
+    {
+      id: "codestral-latest",
+      label: "Codestral",
+      note: "Tuned for code. A good choice for a coding agent.",
+    },
+    {
+      id: "magistral-small-latest",
+      label: "Magistral Small",
+      note: "Reasoning tuned. Thinks before answering.",
+    },
+  ],
+});
+
+export const openrouter: ProviderAdapter = openAiCompatibleAdapter({
+  id: "openrouter",
+  label: "OpenRouter",
+  baseUrl: "https://openrouter.ai/api/v1",
+  keyHelpUrl: "https://openrouter.ai/keys",
+  keyHelpText:
+    "Create an OpenRouter key. The free tier is thin, so this works best as a fallback behind one of the others.",
+  keyPrefix: "sk-or-",
+  defaultModel: "meta-llama/llama-3.3-70b-instruct:free",
+  freeTier: {
+    unit: "requests",
+    amount: 50,
+    period: "day",
+    note: "Around 50 requests a day for an account that has never paid. Useful as a last resort rather than a main provider.",
+  },
+  extraHeaders: {
+    // OpenRouter attributes traffic with these. Naming Frontier is honest about
+    // what is making the call.
+    "HTTP-Referer": "https://github.com/frontier-for-all",
+    "X-Title": "Frontier for All",
+  },
+  models: [
+    {
+      id: "meta-llama/llama-3.3-70b-instruct:free",
+      label: "Llama 3.3 70B (free)",
+      note: "The free routing of Llama 3.3. Subject to the daily request cap.",
+    },
+    {
+      id: "deepseek/deepseek-chat-v3-0324:free",
+      label: "DeepSeek V3 (free)",
+      note: "Strong at reasoning and code for a free route.",
+    },
+    {
+      id: "qwen/qwen3-235b-a22b:free",
+      label: "Qwen 3 235B (free)",
+      note: "Very large. Slower, and it uses a request either way.",
+    },
+    {
+      id: "google/gemma-3-27b-it:free",
+      label: "Gemma 3 27B (free)",
+      note: "Small and general. A quiet fallback.",
+    },
+  ],
+});
+
+export const providers: Record<string, ProviderAdapter> = {
+  [groq.id]: groq,
+  [cerebras.id]: cerebras,
+  [mistral.id]: mistral,
+  [openrouter.id]: openrouter,
+};
+
+export const providerList: ProviderAdapter[] = Object.values(providers);
+
+export function getProvider(id: string | null | undefined): ProviderAdapter | null {
+  if (!id) return null;
+  return providers[id] ?? null;
+}
+
+/**
+ * The shape the model dropdowns want, for the providers a person has actually
+ * connected. Anything they have not connected is not offered, on the dashboard
+ * or on either consent screen.
+ */
+export function pickerProvidersFor(connected: string[]): {
+  id: string;
+  label: string;
+  defaultModel: string;
+  models: { id: string; label: string; note: string }[];
+}[] {
+  return connected
+    .map((id) => getProvider(id))
+    .filter((adapter): adapter is ProviderAdapter => adapter !== null)
+    .map((adapter) => ({
+      id: adapter.id,
+      label: adapter.label,
+      defaultModel: adapter.defaultModel,
+      models: adapter.models.map((model) => ({
+        id: model.id,
+        label: model.label,
+        note: model.note,
+      })),
+    }));
+}
+
+/** Providers the user has not connected yet still need a readable name. */
+export function providerLabel(id: string | null | undefined): string {
+  if (!id) return "none";
+  return providers[id]?.label ?? id;
+}
