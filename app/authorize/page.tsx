@@ -6,7 +6,15 @@ import { ConsentModelChoice } from "@/components/ConsentModelChoice";
 import { HorizonGlyph } from "@/components/Wordmark";
 import { currentUser } from "@/lib/supabase/server";
 import { getClient, isRegisteredRedirectUri } from "@/lib/oauth/clients";
-import { connectedProviders, loadPreferences } from "@/lib/models";
+import {
+  connectedProviders,
+  eligibleModels,
+  loadPreferences,
+  resolveModelChoice,
+} from "@/lib/models";
+import { storedRequirements } from "@/lib/capabilities";
+import { ConsentRequirements } from "@/components/ConsentRequirements";
+import { requirementStateFor } from "@/lib/consent";
 import { pickerProvidersFor, providerLabel } from "@/lib/providers";
 import { policy } from "@/lib/config";
 import { approveAuthorization, denyAuthorization } from "@/app/authorize/actions";
@@ -87,14 +95,26 @@ export default async function AuthorizePage({
     redirect(`/login?next=${encodeURIComponent(back.pathname + back.search)}`);
   }
 
-  const [{ global, perClient }, connected] = await Promise.all([
+  const requires = storedRequirements(client.requires);
+
+  const [{ global, perClient }, connected, choice, eligible] = await Promise.all([
     loadPreferences(user.id),
     connectedProviders(user.id),
+    // What this app would run on if the person simply approved. Computing it is
+    // the whole reason a declared requirement is usually invisible: most of the
+    // time the answer already qualifies and there is nothing to ask.
+    requires
+      ? resolveModelChoice({ userId: user.id, clientId: client.id, requires })
+      : Promise.resolve(null),
+    requires ? eligibleModels(user.id, requires) : Promise.resolve([]),
   ]);
 
   const override = perClient.find((row) => row.client_id === client.id) ?? null;
   const pickerProviders = pickerProvidersFor(connected.map((row) => row.provider));
   const globalProvider = global?.provider ?? connected[0]?.provider ?? null;
+
+  const requirementState = requirementStateFor({ requires, choice, eligible });
+  const connectedNames = connected.map((row) => providerLabel(row.provider)).join(", ");
 
   return (
     <>
@@ -127,7 +147,7 @@ export default async function AuthorizePage({
             <ul className="bare stack-tight fine">
               <li>Send AI requests that draw on your connected provider quota.</li>
               <li>See nothing about your provider key, not even its name.</li>
-              <li>Run on whichever model you settle on below, and no other.</li>
+              <li>Run on the model shown below, and no other.</li>
             </ul>
           </div>
 
@@ -138,41 +158,57 @@ export default async function AuthorizePage({
             <input type="hidden" name="code_challenge" value={codeChallenge} />
             <input type="hidden" name="scope" value={requestedScopes.join(" ")} />
 
-            <div className="panel">
-              {pickerProviders.length > 0 ? (
-                <ConsentModelChoice
-                  idPrefix="consent"
-                  appName={client.name}
-                  providers={pickerProviders}
-                  globalProvider={globalProvider}
-                  globalModel={global?.model ?? null}
-                  globalLabel={global ? providerLabel(global.provider) : null}
-                  overrideProvider={override?.provider ?? null}
-                  overrideModel={override?.model ?? null}
-                  overrideAllowsHint={override?.allow_model_hint === true}
-                  hasOverride={Boolean(override)}
-                />
-              ) : (
-                <div className="spread" style={{ alignItems: "flex-start" }}>
-                  <div>
-                    <p className="label" style={{ marginBottom: "0.35rem" }}>
-                      Your model for this app
-                    </p>
-                    <p className="fine" style={{ margin: 0 }}>
-                      You have not connected a provider key yet, so there is nothing
-                      to choose between. You can approve now and connect one after,
-                      but calls will fail until you do.
-                    </p>
-                  </div>
-                  <HorizonGlyph
-                    className="glyph"
-                    // A quiet reminder of whose horizon this is.
-                  />
-                </div>
-              )}
-            </div>
+            {requires && requirementState !== "none" ? (
+              <ConsentRequirements
+                state={requirementState}
+                appName={client.name}
+                requires={requires}
+                choice={choice}
+                eligible={eligible}
+                connectedCount={connected.length}
+                connectedNames={connectedNames}
+                idPrefix="consent-eligible"
+                hasOverride={Boolean(override)}
+              />
+            ) : null}
 
-            {connected.length === 0 ? (
+            {requirementState === "none" ? (
+              <div className="panel">
+                {pickerProviders.length > 0 ? (
+                  <ConsentModelChoice
+                    idPrefix="consent"
+                    appName={client.name}
+                    providers={pickerProviders}
+                    globalProvider={globalProvider}
+                    globalModel={global?.model ?? null}
+                    globalLabel={global ? providerLabel(global.provider) : null}
+                    overrideProvider={override?.provider ?? null}
+                    overrideModel={override?.model ?? null}
+                    overrideAllowsHint={override?.allow_model_hint === true}
+                    hasOverride={Boolean(override)}
+                  />
+                ) : (
+                  <div className="spread" style={{ alignItems: "flex-start" }}>
+                    <div>
+                      <p className="label" style={{ marginBottom: "0.35rem" }}>
+                        Your model for this app
+                      </p>
+                      <p className="fine" style={{ margin: 0 }}>
+                        You have not connected a provider key yet, so there is nothing
+                        to choose between. You can approve now and connect one after,
+                        but calls will fail until you do.
+                      </p>
+                    </div>
+                    <HorizonGlyph
+                      className="glyph"
+                      // A quiet reminder of whose horizon this is.
+                    />
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {connected.length === 0 && requirementState !== "blocked" ? (
               <p className="notice">
                 <Link href="/dashboard">Connect a provider key first</Link> if you would
                 rather have this working the moment you return.
@@ -180,19 +216,23 @@ export default async function AuthorizePage({
             ) : null}
 
             <div className="row" style={{ paddingTop: "0.5rem" }}>
-              <button className="btn" formAction={approveAuthorization}>
-                Approve
-              </button>
+              {requirementState === "blocked" ? null : (
+                <button className="btn" formAction={approveAuthorization}>
+                  Approve
+                </button>
+              )}
               <button className="btn btn-quiet" formAction={denyAuthorization}>
-                Not now
+                {requirementState === "blocked" ? "Go back" : "Not now"}
               </button>
             </div>
           </form>
 
-          <p className="fine" style={{ marginTop: "-0.4rem" }}>
-            Whatever you choose here becomes this app&apos;s own setting, and you can
-            change it later without touching any other app.
-          </p>
+          {requirementState === "qualifies" || requirementState === "blocked" ? null : (
+            <p className="fine" style={{ marginTop: "-0.4rem" }}>
+              Whatever you choose here becomes this app&apos;s own setting, and you can
+              change it later without touching any other app.
+            </p>
+          )}
 
           <p className="fine">
             Signed in as {user.email}. You can withdraw this at any time from your{" "}

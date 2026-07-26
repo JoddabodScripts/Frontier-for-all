@@ -83,7 +83,7 @@ both OAuth flows.
 
 | Table | Holds | Who can read it |
 | --- | --- | --- |
-| `oauth_clients` | Registered sites and CLIs, redirect URIs, hashed client secret | Any signed in user (the consent screen has to name the app) |
+| `oauth_clients` | Registered sites and CLIs, redirect URIs, hashed client secret, declared capability requirements | Any signed in user (the consent screen has to name the app, and state what it needs) |
 | `oauth_auth_codes` | Authorization codes in flight, hashed, with the PKCE challenge | Service role only |
 | `oauth_tokens` | Access and refresh token hashes, scoped per client, with family lineage | The owning user, read only |
 | `device_codes` | Device flow state, hashed device code, plain user code | Service role only |
@@ -180,7 +180,10 @@ reason not to.
   in ten minutes, which is a poor target for guessing.
 - Polling faster than the advertised interval returns `slow_down`.
 - Approval requires a signed in Frontier user, and the approval screen names the
-  tool and the model before anything is granted.
+  tool and the model before anything is granted. It states any capability the
+  tool declared, in the same three forms the browser consent screen uses: both
+  screens call `requirementStateFor`, so they decide identically rather than
+  similarly.
 - Claiming is a conditional `UPDATE ... WHERE status = 'approved'`, so two
   racing polls cannot both get a token.
 
@@ -234,9 +237,21 @@ Order of resolution:
    there is no path that sets it except the user's own checkbox for that app.
 5. Only if it is true, and only then, does the `model` field from the request
    body replace the chosen model.
+6. Read the capability requirements the client declared, if any, and compare them
+   against what the catalogue publishes about whichever model won. This does not
+   change the model. It attaches a verdict to it: `eligible`, and the list of
+   requirements the model is published as not meeting.
 
-Two properties follow, and both are true in the code rather than only in this
-document:
+Step six is the only place a partner has any say at all, and it is worth being
+precise about how little. A requirement can narrow the set of models Frontier
+will run for that app; it cannot pick from the set, and it cannot express a
+provider or a model id, because every requirement key is also a key of the
+`Capabilities` type and that is checked at compile time in `lib/capabilities.ts`.
+A model whose capabilities are unknown satisfies every requirement, which is the
+same lag-tolerance that keeps a retired model selectable.
+
+Three properties follow, and all three are true in the code rather than only in
+this document:
 
 - The `model` field is deliberately absent from the forwarded-fields allow list
   in `lib/proxy/body.ts`. The proxy sets `model` itself from the resolved
@@ -244,6 +259,9 @@ document:
   the one explicit branch above.
 - A hint selects a model, never a provider. Nothing a partner sends can move a
   user's traffic to a different provider or a different key.
+- A declared requirement is read after the model has been chosen, never before.
+  A hinted model is checked against the requirements too, so declaring a
+  capability narrows what a hint can do rather than widening it.
 
 Every audit row records `model_source`, so a user can see which of the three
 paths ran for any call.
@@ -263,19 +281,32 @@ paths ran for any call.
 5. **Spend rate limit budget.** An atomic Postgres function increments a fixed
    window counter and returns the remaining allowance, or -1 when over.
 6. **Resolve the model.** From the user's preferences, as above.
-7. **Build the provider chain.** The chosen provider first, then anything else
+7. **Check the declared capabilities.** If the client declared requirements and
+   the resolved model is published as not meeting them, stop with a 409 whose
+   body is addressed to the user rather than the developer, and deep links to
+   that app's row on their dashboard. Before the chain is built and before any
+   key is decrypted, so a refusal costs the user no quota.
+8. **Build the provider chain.** The chosen provider first, then anything else
    the user has connected, in their stored priority order.
-8. **Decrypt.** `reveal_provider_key` for the current provider in the chain.
-9. **Call upstream.** On a 429 with another provider left in the chain, move on
-   to the next one. On any other error, return it.
-10. **Stream through.** The response body is piped straight to the caller. A
+9. **Decrypt.** `reveal_provider_key` for the current provider in the chain.
+10. **Call upstream.** On a 429 with another provider left in the chain, move on
+    to the next one. On any other error, return it.
+11. **Stream through.** The response body is piped straight to the caller. A
     transform in the middle copies every byte untouched and reads only the
     `usage` block from the final SSE chunk.
-11. **Audit.** One metadata row, written when the stream closes.
+12. **Audit.** One metadata row, written when the stream closes.
+
+The 409 in step seven is a deliberate exception to the rule that Frontier does
+not second-guess a provider. Everywhere else an unknown capability is treated as
+workable and the provider gets to answer for itself; here, a capability the
+catalogue positively records as absent is refused locally, because the
+alternative is spending a request from someone's free tier to be told the same
+thing less clearly.
 
 The provider adapter layer is a small interface in `lib/providers/types.ts`.
 Each provider is an `openAiCompatibleAdapter`: a base URL, a curated model
-catalogue, and the published shape of its free tier. Groq, Cerebras, Mistral and
+catalogue with whatever the provider publishes about what each model can do, and
+the published shape of its free tier. Groq, Cerebras, Mistral and
 OpenRouter are all registry entries. Adding a fifth is another entry, not a
 change to the proxy.
 
@@ -403,15 +434,21 @@ The schema, RLS policies, and the SQL functions referenced throughout this
 document (`store_provider_key`, `reveal_provider_key`, `delete_provider_key`,
 `consume_rate_limit`, `check_vault_access_anomaly`,
 `purge_expired_frontier_state`, `frontier_usage_summary`) live in the Supabase
-project itself, applied by hand through the SQL editor. **They are not
-migration files in this repository** — there is no `supabase/migrations`
-directory and no `.sql` file checked in anywhere in this codebase's history.
-Everything the application code expects of the database (table and column
-names, function signatures, RLS behavior) is documented above and inferable
-from the call sites in `lib/`, `app/api/`, and `app/dashboard/`, but the SQL
-itself is not source-controlled. Point a fresh Supabase project at this app
-without first recreating that schema by hand and every route that touches the
-database will fail.
+project itself. The project does track them as migrations - `frontier_core_schema`,
+`frontier_row_level_security`, `frontier_vault_wrappers` and the rest - but
+**almost none of those migrations exist as files in this repository.** Everything
+the application code expects of the database (table and column names, function
+signatures, RLS behavior) is documented above and inferable from the call sites
+in `lib/`, `app/api/`, and `app/dashboard/`, but the SQL itself is largely not
+source-controlled. Point a fresh Supabase project at this app without first
+recreating that schema and every route that touches the database will fail.
+
+`supabase/migrations/` holds the ones that were checked in, named with the
+version they actually carry in the project's history so the two can be lined up.
+It is not a full schema and cannot build one. The gap is worth closing by
+exporting the earlier migrations into it; until then, treat the database as the
+source of truth for schema and this document as the source of truth for what the
+schema means.
 
 Housekeeping: `purge_expired_frontier_state()` deletes expired codes, stale rate
 limit windows, and vault access rows over 30 days old. It runs daily via the

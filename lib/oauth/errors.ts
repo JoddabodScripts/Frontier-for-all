@@ -32,16 +32,23 @@ export function oauthError(
   );
 }
 
-/** Errors on the proxy follow the OpenAI shape, so existing SDKs read them. */
+/**
+ * Errors on the proxy follow the OpenAI shape, so existing SDKs read them.
+ *
+ * `param` names the field or the capability the caller should look at, which
+ * matters for the errors a partner cannot fix by itself: many SDKs surface it
+ * next to the message.
+ */
 export function proxyError(
   message: string,
   type: string,
   status: number,
   headers: Record<string, string> = {},
   code?: string,
+  param?: string,
 ) {
   return Response.json(
-    { error: { message, type, code: code ?? null, param: null } },
+    { error: { message, type, code: code ?? null, param: param ?? null } },
     { status, headers: { "Cache-Control": "no-store", ...headers } },
   );
 }

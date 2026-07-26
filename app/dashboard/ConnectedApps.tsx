@@ -40,7 +40,9 @@ export function ConnectedApps({
               preferences.find((row) => row.client_id === app.clientId) ?? null;
 
             return (
-              <li key={app.clientId}>
+              // The anchor a 409 from the proxy links to, so a user sent here by
+              // an app they cannot run lands on that app's own row.
+              <li key={app.clientId} id={`app-${app.clientId}`}>
                 <div className="spread">
                   <div>
                     <p style={{ margin: 0 }}>

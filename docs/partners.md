@@ -7,25 +7,90 @@ Frontier is a standard OAuth 2.0 authorization server plus an OpenAI-compatible
 inference proxy. If you have integrated any OAuth provider before, none of this
 will surprise you.
 
+## Works today, no integration
+
+If you already have an application that calls an OpenAI-compatible API, the
+whole change is the base URL:
+
+```js
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: frontierAccessToken,
+  baseURL: "https://frontier-for-all.vercel.app/api/v1",
+});
+
+const stream = await client.chat.completions.create({
+  model: "ignored-by-frontier",
+  messages: [{ role: "user", content: "hello" }],
+  stream: true,
+});
+```
+
+The `model` field is required by the SDK's types and ignored by Frontier. Put
+something honest in it.
+
+**Getting a token by hand, to try this now.** You do not need to register an
+application or write any OAuth code to see it work. Run the reference client,
+approve it in a browser, and it prints a token you can paste into the snippet
+above:
+
+```bash
+curl -fsSL https://frontier-for-all.vercel.app/chat.sh | bash
+```
+
+That is enough to have a working call in under a minute. Everything below is
+about getting your own users signed in, which is the part that takes an
+afternoon.
+
 ## The one rule to read before you start
 
-**You cannot choose the model. The user can.**
+**You declare what your app needs. The user decides what runs.**
 
 Every proxied request runs on the model the user set on their Frontier
-dashboard. If your request body names a model, Frontier ignores it.
+dashboard. If your request body names a model, Frontier ignores it. You never
+name a provider, and nothing you send can change which provider or which key
+serves a call.
 
-There is one exception, and it is not yours to enable: the user can turn on
-"Let this app suggest a model" for your app specifically. It is off by default
-for every app and every user. Only when a user has turned it on does the `model`
-field in your request body take effect, and even then it selects a model, not a
-provider, and it never gets near their key.
+What you can do is declare *capabilities* at registration: tool calling, a
+minimum context window, JSON mode, streaming, image input. Frontier then only
+lets that user run models that qualify. You are narrowing the set. You are not
+choosing from it.
 
-Design for this. Do not build a model picker and assume it works. If your
-product needs a particular model, say so in your interface and ask the user to
-set it on their dashboard, or ask them to enable hints for your app.
+**Requirements are not preferences.** A requirement is a statement that your app
+is broken without something. Declaring one you do not need makes your app
+unavailable to people whose only connected model does not qualify, so it costs
+you users. If you merely have an opinion about which model is nicer, that is not
+a requirement, and the honest place for it is your own interface.
+
+When a user approves your app, one of three things happens, and the first is by
+far the most common. This is the same on both consent screens, so a CLI using
+the device flow gets it too:
+
+| What the user sees | When |
+| --- | --- |
+| A single line confirming their model already qualifies | Their existing model meets what you declared. Nothing for them to do. |
+| A picker limited to the models that qualify | Their usual model does not meet it, but something else they have connected does. Their choice is saved for your app alone. |
+| No approve button, and a link to connect a provider | Nothing they have connected qualifies. Approving would only produce failed calls, so Frontier does not offer to. |
+
+An unknown capability counts in your favour. Frontier's model catalogue is
+curated by hand and lags the providers, so a model whose capabilities are not
+published is treated as qualifying rather than excluded.
+
+**Hints are a separate mechanism and stay separate.** A user can turn on "Let
+this app suggest a model" for your app specifically. It is off by default for
+every app and every user, it is not yours to enable, and it is the only way the
+`model` field in your request body ever takes effect. Even then it selects a
+model, never a provider, and it never gets near their key. A hinted model is
+still checked against the capabilities you declared.
+
+Design for all of this. Do not build a model picker and assume it works. If your
+product needs a particular capability, declare it. If it needs a particular
+*model*, say so in your interface and ask the user to set it on their dashboard.
 
 `GET /api/v1/models` returns exactly one model: the one this user has chosen for
-you. That is the honest answer to "what can I run".
+you, with what Frontier knows about its capabilities and whether it satisfies
+what you declared. That is the honest answer to "what can I run".
 
 ## See it working first
 
@@ -51,6 +116,11 @@ rule above hold before you build around it. The source is in `app/demo/`.
    - **Issue a client secret**: only tick this if you have a server that can
      keep a secret. Browser apps and CLIs must not, and do not need to. PKCE is
      what protects them.
+   - **Requirements**: optional, and blank is the right answer for most apps.
+     Tick tool calling only if your app cannot function without it, and set a
+     minimum context window only if short contexts genuinely break it. Users see
+     these in plain words before they approve, and each one you declare narrows
+     who can use your app.
 4. You get a client id immediately. If you asked for a secret, it is shown once
    and never again, because Frontier stores only a hash of it.
 
@@ -515,6 +585,7 @@ Error bodies follow the OpenAI shape:
 | 401 | Missing, expired or revoked token | Refresh, then re-authorize if that fails |
 | 402 | The user has no provider key connected | Tell them to connect one on their dashboard |
 | 403 | Origin not registered, or missing scope | Register the origin as a redirect URI |
+| 409 | Their model does not meet a capability you declared | Show them the message. It is addressed to them and links to the fix |
 | 413 | Body over 1 MB | Send less |
 | 429 | Frontier's per-token limit | Honour `Retry-After` |
 | 4xx, 5xx | Passed through from the provider | The message says which provider refused |
@@ -522,6 +593,24 @@ Error bodies follow the OpenAI shape:
 Frontier's limit is 20 requests a minute and 300 an hour per token. It is
 separate from the provider's own limit and exists so that one leaked token
 cannot spend a user's whole free quota.
+
+The 409 is worth handling like the 402 rather than like a bug. Both are cases
+where nothing is wrong with your code and only the user can clear it, so both
+message bodies are written to be shown to them verbatim:
+
+```json
+{
+  "error": {
+    "message": "Notebook needs tool calling, and llama-3.3-70b on Groq - the model set for Notebook on your Frontier dashboard - does not provide it. Choose a model that does at https://frontier-for-all.vercel.app/dashboard#app-... and this app will work straight away. Nothing was sent to your provider and none of your free quota was used.",
+    "type": "model_capability_mismatch",
+    "code": null,
+    "param": "tools"
+  }
+}
+```
+
+`param` names the first capability that was not met. The 409 is returned before
+any provider is called, so it costs the user no quota.
 
 ### Which model will I get
 
@@ -541,7 +630,17 @@ Authorization: Bearer frnt_at_...
       "frontier": {
         "provider": "groq",
         "chosen_by": "user",
-        "source": "user_default"
+        "source": "user_default",
+        "capabilities": {
+          "tools": true,
+          "context_window": 131072,
+          "streaming": true,
+          "json_mode": true,
+          "vision": false
+        },
+        "eligible": true,
+        "missing": [],
+        "resolve_url": "https://frontier-for-all.vercel.app/dashboard#app-..."
       }
     }
   ]
@@ -549,6 +648,18 @@ Authorization: Bearer frnt_at_...
 ```
 
 One entry, always: the user's choice for your app.
+
+`capabilities` carries only what the provider publishes. **A missing key means
+unknown, not false**, and unknown is never treated as a refusal anywhere in
+Frontier. If the whole object is absent, Frontier has nothing confirmed to say
+about that model. Do not use it to decide whether to send `tools`; send them and
+let the provider answer.
+
+`eligible`, `missing` and `resolve_url` appear only if you declared
+requirements. When `eligible` is false, the next chat completion will be a 409,
+and `resolve_url` is the page that fixes it - the same link the 409 body
+contains. Checking this at sign-in is a good way to catch the problem before the
+user has typed anything.
 
 ## Signing a user out
 
@@ -573,26 +684,6 @@ GET https://frontier-for-all.vercel.app/.well-known/oauth-authorization-server
 
 Standard RFC 8414 metadata, for libraries that can configure themselves.
 
-## Using an OpenAI SDK
-
-```js
-import OpenAI from "openai";
-
-const client = new OpenAI({
-  apiKey: frontierAccessToken,
-  baseURL: "https://frontier-for-all.vercel.app/api/v1",
-});
-
-const stream = await client.chat.completions.create({
-  model: "ignored-by-frontier",
-  messages: [{ role: "user", content: "hello" }],
-  stream: true,
-});
-```
-
-The `model` field is required by the SDK's types and ignored by Frontier. Put
-something honest in it.
-
 ## Checklist before you ship
 
 - [ ] Every redirect URI you use in production is registered, exactly.
@@ -602,5 +693,7 @@ something honest in it.
       request.
 - [ ] No `client_secret` in browser or CLI code.
 - [ ] Your interface does not promise a model choice you cannot make.
+- [ ] You declared no requirement your app can actually live without.
 - [ ] 402 tells the user to connect a provider key, in plain words.
+- [ ] 409 is shown to the user as written, not swallowed as a server error.
 - [ ] Your sign out calls `/revoke`.
