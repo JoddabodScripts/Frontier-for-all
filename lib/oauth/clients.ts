@@ -14,6 +14,12 @@ export type OAuthClient = {
   created_by: string | null;
   created_at: string;
   disabled_at: string | null;
+  /**
+   * Declared capability requirements, as stored: arbitrary jsonb until
+   * `storedRequirements` in lib/capabilities.ts has read it. Null for the great
+   * majority of clients, which need nothing in particular.
+   */
+  requires: unknown;
 };
 
 export async function getClient(clientId: string): Promise<OAuthClient | null> {

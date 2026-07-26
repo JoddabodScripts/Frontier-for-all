@@ -83,7 +83,7 @@ both OAuth flows.
 
 | Table | Holds | Who can read it |
 | --- | --- | --- |
-| `oauth_clients` | Registered sites and CLIs, redirect URIs, hashed client secret | Any signed in user (the consent screen has to name the app) |
+| `oauth_clients` | Registered sites and CLIs, redirect URIs, hashed client secret, declared capability requirements | Any signed in user (the consent screen has to name the app, and state what it needs) |
 | `oauth_auth_codes` | Authorization codes in flight, hashed, with the PKCE challenge | Service role only |
 | `oauth_tokens` | Access and refresh token hashes, scoped per client, with family lineage | The owning user, read only |
 | `device_codes` | Device flow state, hashed device code, plain user code | Service role only |
@@ -403,15 +403,18 @@ The schema, RLS policies, and the SQL functions referenced throughout this
 document (`store_provider_key`, `reveal_provider_key`, `delete_provider_key`,
 `consume_rate_limit`, `check_vault_access_anomaly`,
 `purge_expired_frontier_state`, `frontier_usage_summary`) live in the Supabase
-project itself, applied by hand through the SQL editor. **They are not
-migration files in this repository** — there is no `supabase/migrations`
-directory and no `.sql` file checked in anywhere in this codebase's history.
-Everything the application code expects of the database (table and column
-names, function signatures, RLS behavior) is documented above and inferable
-from the call sites in `lib/`, `app/api/`, and `app/dashboard/`, but the SQL
-itself is not source-controlled. Point a fresh Supabase project at this app
-without first recreating that schema by hand and every route that touches the
-database will fail.
+project itself, applied by hand through the SQL editor. **Almost none of it is a
+migration file in this repository.** Everything the application code expects of
+the database (table and column names, function signatures, RLS behavior) is
+documented above and inferable from the call sites in `lib/`, `app/api/`, and
+`app/dashboard/`, but that SQL itself is not source-controlled. Point a fresh
+Supabase project at this app without first recreating the schema by hand and
+every route that touches the database will fail.
+
+The one exception is `supabase/migrations/`, which holds changes made since,
+starting at `0001_oauth_clients_requires.sql`. It is not a full schema and
+cannot build one: it assumes everything described above already exists. Anything
+added there still has to be applied by hand, in order, the same way as the rest.
 
 Housekeeping: `purge_expired_frontier_state()` deletes expired codes, stale rate
 limit windows, and vault access rows over 30 days old. It runs daily via the

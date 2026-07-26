@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { adminClient } from "@/lib/supabase/admin";
 import { currentUser } from "@/lib/supabase/server";
 import { randomToken, sha256Hex } from "@/lib/crypto";
+import { parseRequirements, type Requirements } from "@/lib/capabilities";
 
 /** Registering an application. The secret, if any, is shown once and then only ever stored hashed. */
 
@@ -53,6 +54,27 @@ export async function registerClient(formData: FormData) {
     back("A website needs at least one redirect URI. A CLI can register with none.");
   }
 
+  // Requirements go through the same validation as anything read back out of the
+  // column, so the closed allow list and the context ceiling are enforced in one
+  // place rather than trusted from the form.
+  const declared: Record<string, unknown> = {};
+  if (formData.get("requires_tools") === "on") declared.tools = true;
+
+  const contextWanted = String(formData.get("requires_context_window") ?? "").trim();
+  if (contextWanted) {
+    const tokens = Number(contextWanted);
+    if (!Number.isFinite(tokens)) {
+      back("A minimum context window has to be a number of tokens, or blank.");
+    }
+    declared.context_window = tokens;
+  }
+
+  const parsed = parseRequirements(
+    Object.keys(declared).length > 0 ? declared : null,
+  );
+  if (!parsed.ok) back(parsed.message);
+  const requires: Requirements | null = parsed.requires;
+
   const secret = confidential ? "frnt_cs_" + randomToken(32) : null;
 
   const { data, error } = await adminClient()
@@ -64,6 +86,7 @@ export async function registerClient(formData: FormData) {
       is_device_client: isDevice,
       client_type: confidential ? "confidential" : "public",
       client_secret_hash: secret ? sha256Hex(secret) : null,
+      requires,
       created_by: user.id,
     })
     .select("id")

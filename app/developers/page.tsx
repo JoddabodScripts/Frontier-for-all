@@ -4,6 +4,12 @@ import type { Metadata } from "next";
 import { Masthead, Colophon } from "@/components/Chrome";
 import { CopyBlock } from "@/components/CopyBlock";
 import { currentUser, serverClient } from "@/lib/supabase/server";
+import {
+  describeRequirements,
+  formatTokens,
+  maxContextWindow,
+  storedRequirements,
+} from "@/lib/capabilities";
 import { disableClient, registerClient } from "@/app/developers/actions";
 import {
   nextButtonFile,
@@ -23,6 +29,7 @@ type ClientRow = {
   is_device_client: boolean;
   created_at: string;
   disabled_at: string | null;
+  requires: unknown;
 };
 
 export default async function DevelopersPage({
@@ -45,6 +52,7 @@ export default async function DevelopersPage({
     .order("created_at", { ascending: false });
 
   const clients = (data ?? []) as ClientRow[];
+  const contextCeiling = maxContextWindow();
 
   // The snippet is worth more with the person's own values already in it, so
   // it uses their first live website client. Placeholders until they have one.
@@ -122,6 +130,12 @@ export default async function DevelopersPage({
                         returns to {client.redirect_uris.join(", ")}
                       </p>
                     ) : null}
+                    {storedRequirements(client.requires) ? (
+                      <p className="fine" style={{ margin: "0.25rem 0 0" }}>
+                        declares it needs{" "}
+                        {describeRequirements(storedRequirements(client.requires)!)}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="row" style={{ gap: "1.25rem" }}>
                     <span className={client.disabled_at ? "mark mark-off" : "mark mark-ok"}>
@@ -186,6 +200,52 @@ export default async function DevelopersPage({
                 app or a CLI should leave this off and rely on PKCE.
               </span>
             </label>
+
+            <fieldset
+              className="choices"
+              style={{ marginTop: "1.4rem", paddingTop: "1.2rem" }}
+            >
+              <legend className="label">Requirements, optional</legend>
+
+              <p className="fine" style={{ margin: "0 0 1rem" }}>
+                What your application needs from a model, not which model you would
+                like. Users see these in plain words on the consent screen before they
+                approve anything, and Frontier only offers them models that qualify.
+                Declaring more than you need narrows the set of people who can use
+                your app, so leave both blank unless the app genuinely breaks without
+                them.
+              </p>
+
+              <label className="row" style={{ gap: "0.6rem", alignItems: "flex-start" }}>
+                <input
+                  type="checkbox"
+                  name="requires_tools"
+                  style={{ width: "auto", marginTop: "0.35rem" }}
+                />
+                <span className="fine" style={{ flex: 1, minWidth: "16rem" }}>
+                  Needs tool calling. Tick this only if your app sends{" "}
+                  <span className="mono">tools</span> and cannot do anything useful
+                  without them.
+                </span>
+              </label>
+
+              <label className="field" style={{ paddingTop: "1rem" }}>
+                <span className="label">Minimum context window, in tokens</span>
+                <input
+                  type="number"
+                  name="requires_context_window"
+                  min={1}
+                  max={contextCeiling}
+                  step={1024}
+                  placeholder={`blank for no minimum, up to ${contextCeiling}`}
+                />
+              </label>
+              <p className="fine" style={{ margin: 0 }}>
+                {contextCeiling > 0
+                  ? `The largest window any connectable model publishes is ${formatTokens(contextCeiling)} (${contextCeiling} tokens), so that is the ceiling.`
+                  : "No model Frontier can reach publishes a context window, so a minimum cannot be promised yet."}
+              </p>
+            </fieldset>
 
             <div style={{ paddingTop: "0.8rem" }}>
               <button className="btn" type="submit">

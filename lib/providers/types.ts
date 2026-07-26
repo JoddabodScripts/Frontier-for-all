@@ -43,6 +43,30 @@ export type ModelSpec = {
   capabilities?: Capabilities;
 };
 
+/** One catalogued model, carrying the provider it belongs to. */
+export type ModelEntry = {
+  provider: string;
+  providerLabel: string;
+  model: string;
+  label: string;
+  note: string;
+  capabilities: Capabilities | null;
+};
+
+export function toModelEntry(
+  provider: { id: string; label: string },
+  model: ModelSpec,
+): ModelEntry {
+  return {
+    provider: provider.id,
+    providerLabel: provider.label,
+    model: model.id,
+    label: model.label,
+    note: model.note,
+    capabilities: model.capabilities ?? null,
+  };
+}
+
 /**
  * What the provider gives away for free, as published.
  *

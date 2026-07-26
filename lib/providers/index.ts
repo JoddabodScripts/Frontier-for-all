@@ -1,4 +1,9 @@
-import { openAiCompatibleAdapter, type ProviderAdapter } from "@/lib/providers/types";
+import {
+  openAiCompatibleAdapter,
+  toModelEntry,
+  type ModelEntry,
+  type ProviderAdapter,
+} from "@/lib/providers/types";
 
 /**
  * Provider registry.
@@ -307,6 +312,20 @@ export function pickerProvidersFor(connected: string[]): {
         note: model.note,
       })),
     }));
+}
+
+/**
+ * Every catalogued model across a set of providers, flattened, each carrying
+ * the provider it belongs to and whatever is known about what it can do.
+ *
+ * Order follows the provider ids given, which the callers pass in the user's own
+ * stored priority order.
+ */
+export function catalogueEntries(providerIds: string[]): ModelEntry[] {
+  return providerIds
+    .map((id) => getProvider(id))
+    .filter((adapter): adapter is ProviderAdapter => adapter !== null)
+    .flatMap((adapter) => adapter.models.map((model) => toModelEntry(adapter, model)));
 }
 
 /** Providers the user has not connected yet still need a readable name. */

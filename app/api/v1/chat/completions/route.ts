@@ -2,6 +2,13 @@ import { adminClient } from "@/lib/supabase/admin";
 import { recordCall } from "@/lib/audit";
 import { modelForProvider, providerChain, resolveModelChoice } from "@/lib/models";
 import { getProvider } from "@/lib/providers";
+import {
+  appSettingsUrl,
+  capabilityMismatchError,
+  storedRequirements,
+  type RequirementKey,
+} from "@/lib/capabilities";
+import { env } from "@/lib/config";
 import { proxyError } from "@/lib/oauth/errors";
 import { allowedOrigins } from "@/lib/oauth/clients";
 import { corsHeadersFor, preflightAnyRegisteredOrigin } from "@/lib/oauth/cors";
@@ -38,11 +45,14 @@ export async function OPTIONS(request: Request) {
  *   2. Check the request origin against that client's registered addresses.
  *   3. Spend one unit of Frontier's own per-token rate limit.
  *   4. Ask the user's preferences which model to run. Not the request body.
- *   5. Decrypt the user's provider key from Vault, in this process, for this
+ *   5. If the client declared capability requirements and that model does not
+ *      meet them, stop with a 409 addressed to the user, before any key is
+ *      decrypted and before any quota is spent.
+ *   6. Decrypt the user's provider key from Vault, in this process, for this
  *      call only. It is never written to a log or returned in a response.
- *   6. Stream the provider's answer straight through, failing over to another
+ *   7. Stream the provider's answer straight through, failing over to another
  *      connected provider if the first one is out of quota.
- *   7. Write one line of metadata to the audit log. No prompt, no completion.
+ *   8. Write one line of metadata to the audit log. No prompt, no completion.
  */
 export async function POST(request: Request) {
   const startedAt = Date.now();
@@ -131,11 +141,16 @@ export async function POST(request: Request) {
     );
   }
 
-  // Step four. The user's choice, resolved from their dashboard settings.
+  // Step four. The user's choice, resolved from their dashboard settings. The
+  // client's declared requirements are read here too, but only so the choice can
+  // report whether it qualifies. They never influence which model wins.
+  const requires = storedRequirements(client.requires);
+
   const choice = await resolveModelChoice({
     userId: token.user_id,
     clientId: client.id,
     requestedModel: sanitized.requestedModel,
+    requires,
   });
 
   if (!choice) {
@@ -145,6 +160,33 @@ export async function POST(request: Request) {
       402,
       cors,
     );
+  }
+
+  // Refused before any upstream call, so no quota is spent proving a model
+  // cannot do what the app needs.
+  if (requires && !choice.eligible) {
+    await recordCall({
+      userId: token.user_id,
+      clientId: client.id,
+      tokenId: token.id,
+      provider: choice.provider,
+      model: choice.model,
+      modelSource: choice.source,
+      status: "error",
+      statusCode: 409,
+      errorCode: "model_capability_mismatch",
+      latencyMs: Date.now() - startedAt,
+    });
+
+    return capabilityMismatchError({
+      appName: client.name,
+      requires,
+      missing: choice.missing as RequirementKey[],
+      provider: choice.provider,
+      model: choice.model,
+      resolveUrl: appSettingsUrl(env.siteUrl, client.id),
+      headers: { ...cors, ...rateLimitHeaders(budget) },
+    });
   }
 
   const chain = await providerChain(token.user_id, choice.provider);
