@@ -46,8 +46,8 @@ export function ConsentRequirements({
           {appName} needs {describeRequirements(requires)}
           {choice ? (
             <>
-              , and {choice.model} on {providerLabel(choice.provider)} — the model you
-              already use{hasOverride ? " for this app" : " by default"} — provides it
+              , and {choice.model} on {providerLabel(choice.provider)} - the model you
+              already use{hasOverride ? " for this app" : " by default"} - provides it
             </>
           ) : null}
           . Nothing to change.

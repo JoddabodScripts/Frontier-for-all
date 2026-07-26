@@ -601,7 +601,7 @@ message bodies are written to be shown to them verbatim:
 ```json
 {
   "error": {
-    "message": "Notebook needs tool calling, and llama-3.3-70b on Groq — the model set for Notebook on your Frontier dashboard — does not provide it. Choose a model that does at https://frontier-for-all.vercel.app/dashboard#app-... and this app will work straight away. Nothing was sent to your provider and none of your free quota was used.",
+    "message": "Notebook needs tool calling, and llama-3.3-70b on Groq - the model set for Notebook on your Frontier dashboard - does not provide it. Choose a model that does at https://frontier-for-all.vercel.app/dashboard#app-... and this app will work straight away. Nothing was sent to your provider and none of your free quota was used.",
     "type": "model_capability_mismatch",
     "code": null,
     "param": "tools"
@@ -657,7 +657,7 @@ let the provider answer.
 
 `eligible`, `missing` and `resolve_url` appear only if you declared
 requirements. When `eligible` is false, the next chat completion will be a 409,
-and `resolve_url` is the page that fixes it — the same link the 409 body
+and `resolve_url` is the page that fixes it - the same link the 409 body
 contains. Checking this at sign-in is a good way to catch the problem before the
 user has typed anything.
 

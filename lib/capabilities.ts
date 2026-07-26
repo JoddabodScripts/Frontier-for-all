@@ -308,8 +308,8 @@ export function capabilityMismatchError(input: {
 
   const message =
     `${input.appName} needs ${shortfall}, and ${input.model} on ` +
-    `${providerLabel(input.provider)} — the model set for ${input.appName} on your ` +
-    `Frontier dashboard — does not provide it. Choose a model that does at ` +
+    `${providerLabel(input.provider)} - the model set for ${input.appName} on your ` +
+    `Frontier dashboard - does not provide it. Choose a model that does at ` +
     `${input.resolveUrl} and this app will work straight away. Nothing was sent to ` +
     `your provider and none of your free quota was used.`;
 

@@ -216,7 +216,7 @@ export default async function Landing() {
             <li className="spread">
               <span className="measure" style={{ maxWidth: "30rem" }}>
                 <strong style={{ fontWeight: 500 }}>
-                  Use it anywhere — your own projects included.
+                  Use it anywhere - your own projects included.
                 </strong>{" "}
                 <span className="fine">
                   Any site or CLI that shows the Frontier button, and anything you
@@ -245,8 +245,8 @@ export default async function Landing() {
               The default, for every app, is that your setting wins.
             </p>
             <p className="fine">
-              An app may also declare what it needs from a model — tool calling, a
-              minimum context window — and Frontier tells you so in plain words
+              An app may also declare what it needs from a model - tool calling, a
+              minimum context window - and Frontier tells you so in plain words
               before you approve it. A declaration narrows the models that qualify;
               it never picks one. If your usual model already qualifies, and it
               usually does, there is nothing to decide.

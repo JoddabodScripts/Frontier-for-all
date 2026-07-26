@@ -434,8 +434,8 @@ The schema, RLS policies, and the SQL functions referenced throughout this
 document (`store_provider_key`, `reveal_provider_key`, `delete_provider_key`,
 `consume_rate_limit`, `check_vault_access_anomaly`,
 `purge_expired_frontier_state`, `frontier_usage_summary`) live in the Supabase
-project itself. The project does track them as migrations — `frontier_core_schema`,
-`frontier_row_level_security`, `frontier_vault_wrappers` and the rest — but
+project itself. The project does track them as migrations - `frontier_core_schema`,
+`frontier_row_level_security`, `frontier_vault_wrappers` and the rest - but
 **almost none of those migrations exist as files in this repository.** Everything
 the application code expects of the database (table and column names, function
 signatures, RLS behavior) is documented above and inferable from the call sites

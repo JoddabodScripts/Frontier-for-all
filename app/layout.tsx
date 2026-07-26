@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: {
     // What someone would type into a search box, then the name. The old title
     // was the name alone, which only helps people who already knew it.
-    default: "Frontier for All — free OpenAI-compatible API for your users' own keys",
+    default: "Frontier for All - free OpenAI-compatible API for your users' own keys",
     template: "%s / Frontier for All",
   },
   description:

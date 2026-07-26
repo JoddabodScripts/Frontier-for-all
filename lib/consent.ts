@@ -6,7 +6,7 @@ import type { PickerProvider } from "@/components/ModelPicker";
  * Which of the three answers a consent screen owes the person in front of it.
  *
  * The decision lives here rather than in the component so it can be asserted
- * directly, and so both consent screens — browser and device — are provably
+ * directly, and so both consent screens - browser and device - are provably
  * deciding the same way rather than similarly. Every import above is type-only,
  * so this module pulls in no server code and no React.
  *

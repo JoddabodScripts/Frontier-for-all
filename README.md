@@ -15,8 +15,8 @@ sites and CLIs, and proxies the model calls.
 lives on the Frontier dashboard, not with whatever site or tool someone is
 signed in to.
 
-An app may declare what it *needs* from a model — tool calling, a minimum
-context window — and the consent screen states that in plain words before
+An app may declare what it *needs* from a model - tool calling, a minimum
+context window - and the consent screen states that in plain words before
 anyone approves it. A declaration narrows the models that qualify; it never
 picks one, and it cannot name a provider or a model id. If a request arrives for
 a model that does not qualify, Frontier returns a 409 addressed to the user

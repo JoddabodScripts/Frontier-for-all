@@ -59,7 +59,7 @@ export type ConnectedProvider = {
  * that is not in a catalogue at all, and a catalogued model whose capabilities
  * were never confirmed. Neither is an error. A user can hold a preference for a
  * model that has since left its provider's catalogue, and that model still runs
- * — see `modelForProvider` — so this has to answer quietly rather than throw.
+ * - see `modelForProvider` - so this has to answer quietly rather than throw.
  *
  * Callers must read `null`, and any absent field on a returned object, as
  * unknown. Never as false.
