@@ -12,14 +12,10 @@ import {
   loadPreferences,
   resolveModelChoice,
 } from "@/lib/models";
-import {
-  describeRequirements,
-  storedRequirements,
-  type ModelEntry,
-} from "@/lib/capabilities";
+import { storedRequirements } from "@/lib/capabilities";
+import { ConsentRequirements } from "@/components/ConsentRequirements";
+import { requirementStateFor } from "@/lib/consent";
 import { pickerProvidersFor, providerLabel } from "@/lib/providers";
-import type { PickerProvider } from "@/components/ModelPicker";
-import { ModelPicker } from "@/components/ModelPicker";
 import { policy } from "@/lib/config";
 import { approveAuthorization, denyAuthorization } from "@/app/authorize/actions";
 
@@ -117,27 +113,7 @@ export default async function AuthorizePage({
   const pickerProviders = pickerProvidersFor(connected.map((row) => row.provider));
   const globalProvider = global?.provider ?? connected[0]?.provider ?? null;
 
-  /**
-   * Exactly three states, and which one applies is decided here rather than in
-   * the markup:
-   *
-   *  - "qualifies": the model already meets what the app asked for. One line,
-   *    no input, approve as normal.
-   *  - "choose": it does not, but something else the person has connected does.
-   *    A picker of only those, saved as this app's own model, which is the same
-   *    per-app override the dashboard writes.
-   *  - "blocked": nothing they have connected qualifies. Not approvable, and the
-   *    honest thing to offer is the page where they connect another provider.
-   */
-  const requirementState: "none" | "qualifies" | "choose" | "blocked" = !requires
-    ? "none"
-    : choice?.eligible
-      ? "qualifies"
-      : eligible.length > 0
-        ? "choose"
-        : "blocked";
-
-  const eligiblePicker = pickerFromEligible(eligible);
+  const requirementState = requirementStateFor({ requires, choice, eligible });
   const connectedNames = connected.map((row) => providerLabel(row.provider)).join(", ");
 
   return (
@@ -182,76 +158,18 @@ export default async function AuthorizePage({
             <input type="hidden" name="code_challenge" value={codeChallenge} />
             <input type="hidden" name="scope" value={requestedScopes.join(" ")} />
 
-            {requires && requirementState === "qualifies" && choice ? (
-              <div className="panel">
-                <p className="label" style={{ marginBottom: "0.35rem" }}>
-                  Your model for this app
-                </p>
-                <p className="fine" style={{ margin: 0 }}>
-                  {client.name} needs {describeRequirements(requires)}, and{" "}
-                  {choice.model} on {providerLabel(choice.provider)} — the model you
-                  already use{override ? " for this app" : " by default"} — provides it.
-                  Nothing to change.
-                </p>
-              </div>
-            ) : null}
-
-            {requires && requirementState === "choose" ? (
-              <div className="panel stack-tight">
-                <p className="label" style={{ marginBottom: "0.35rem" }}>
-                  This app needs a different model
-                </p>
-                <p className="fine" style={{ margin: "0 0 0.9rem" }}>
-                  {client.name} needs {describeRequirements(requires)}
-                  {choice
-                    ? `, which ${choice.model} on ${providerLabel(choice.provider)} does not provide`
-                    : ""}
-                  . These are the models you have connected that do. This becomes this
-                  app&apos;s own setting and changes nothing else.
-                </p>
-
-                {/*
-                  The same per-app override the dashboard writes, so this takes the
-                  existing code path and shows up as user_client_override on every
-                  call. No new kind of preference exists.
-                */}
-                <input type="hidden" name="model_mode" value="pinned" />
-
-                <ModelPicker
-                  idPrefix="consent-eligible"
-                  providers={eligiblePicker}
-                  selectedProvider={eligible[0]?.provider ?? null}
-                  selectedModel={eligible[0]?.model ?? null}
-                />
-              </div>
-            ) : null}
-
-            {requires && requirementState === "blocked" ? (
-              <div className="panel">
-                <div className="spread" style={{ alignItems: "flex-start" }}>
-                  <div>
-                    <p className="label" style={{ marginBottom: "0.35rem" }}>
-                      Nothing you have connected can run this app
-                    </p>
-                    <p className="fine" style={{ margin: 0 }}>
-                      {client.name} needs {describeRequirements(requires)}.{" "}
-                      {connected.length === 0
-                        ? "You have not connected a provider key yet, so there is no model to run it on."
-                        : `None of the models on ${connectedNames} provide that.`}{" "}
-                      Connect a provider that does and this app works on its first
-                      call. Approving it now would only produce failed ones.
-                    </p>
-                  </div>
-                  <HorizonGlyph
-                    className="glyph"
-                    // A quiet reminder of whose horizon this is.
-                  />
-                </div>
-                <p className="fine" style={{ margin: "1rem 0 0" }}>
-                  <Link href="/dashboard">Connect a provider key</Link>, then come back
-                  to this page.
-                </p>
-              </div>
+            {requires && requirementState !== "none" ? (
+              <ConsentRequirements
+                state={requirementState}
+                appName={client.name}
+                requires={requires}
+                choice={choice}
+                eligible={eligible}
+                connectedCount={connected.length}
+                connectedNames={connectedNames}
+                idPrefix="consent-eligible"
+                hasOverride={Boolean(override)}
+              />
             ) : null}
 
             {requirementState === "none" ? (
@@ -328,39 +246,6 @@ export default async function AuthorizePage({
       </div>
     </>
   );
-}
-
-/**
- * The eligible models, in the shape the picker wants.
- *
- * Deliberately not `pickerProvidersFor`, which offers a provider's whole
- * catalogue. When an app has declared requirements, an option that does not
- * qualify has no business being selectable: choosing it would produce a 409 on
- * the app's first call, which is a worse experience than a shorter list. The
- * provider's own default model is replaced by the first model of theirs that
- * qualifies, for the same reason.
- */
-function pickerFromEligible(entries: ModelEntry[]): PickerProvider[] {
-  const byProvider = new Map<string, PickerProvider>();
-
-  for (const entry of entries) {
-    const model = { id: entry.model, label: entry.label, note: entry.note };
-    const existing = byProvider.get(entry.provider);
-
-    if (existing) {
-      existing.models.push(model);
-      continue;
-    }
-
-    byProvider.set(entry.provider, {
-      id: entry.provider,
-      label: entry.providerLabel,
-      defaultModel: entry.model,
-      models: [model],
-    });
-  }
-
-  return [...byProvider.values()];
 }
 
 function Refusal({ reason }: { reason: string }) {

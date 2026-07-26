@@ -180,7 +180,10 @@ reason not to.
   in ten minutes, which is a poor target for guessing.
 - Polling faster than the advertised interval returns `slow_down`.
 - Approval requires a signed in Frontier user, and the approval screen names the
-  tool and the model before anything is granted.
+  tool and the model before anything is granted. It states any capability the
+  tool declared, in the same three forms the browser consent screen uses: both
+  screens call `requirementStateFor`, so they decide identically rather than
+  similarly.
 - Claiming is a conditional `UPDATE ... WHERE status = 'approved'`, so two
   racing polls cannot both get a token.
 

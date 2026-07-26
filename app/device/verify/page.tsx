@@ -6,7 +6,16 @@ import { ConsentModelChoice } from "@/components/ConsentModelChoice";
 import { currentUser } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { normalizeUserCode } from "@/lib/crypto";
-import { connectedProviders, loadPreferences } from "@/lib/models";
+import {
+  connectedProviders,
+  eligibleModels,
+  loadPreferences,
+  resolveModelChoice,
+} from "@/lib/models";
+import { storedRequirements } from "@/lib/capabilities";
+import { ConsentRequirements } from "@/components/ConsentRequirements";
+import { requirementStateFor } from "@/lib/consent";
+import { getClient } from "@/lib/oauth/clients";
 import { pickerProvidersFor, providerLabel } from "@/lib/providers";
 import {
   approveDevice,
@@ -83,14 +92,28 @@ export default async function DeviceVerifyPage({
   if (!usable) return <Outcome {...OUTCOMES.unavailable} />;
 
   const client = row.oauth_clients;
-  const [{ global, perClient }, connected] = await Promise.all([
+
+  // The join above names only the columns the page prints. Requirements come
+  // from the client row itself, read with the same select("*") the rest of the
+  // OAuth code uses, so a database where the requires column does not exist yet
+  // yields undefined rather than failing the query.
+  const requires = storedRequirements((await getClient(client.id))?.requires);
+
+  const [{ global, perClient }, connected, choice, eligible] = await Promise.all([
     loadPreferences(user.id),
     connectedProviders(user.id),
+    requires
+      ? resolveModelChoice({ userId: user.id, clientId: client.id, requires })
+      : Promise.resolve(null),
+    requires ? eligibleModels(user.id, requires) : Promise.resolve([]),
   ]);
 
   const override = perClient.find((pref) => pref.client_id === client.id) ?? null;
   const pickerProviders = pickerProvidersFor(connected.map((row) => row.provider));
   const globalProvider = global?.provider ?? connected[0]?.provider ?? null;
+
+  const requirementState = requirementStateFor({ requires, choice, eligible });
+  const connectedNames = connected.map((row) => providerLabel(row.provider)).join(", ");
 
   return (
     <Frame>
@@ -115,49 +138,74 @@ export default async function DeviceVerifyPage({
       <form className="stack">
         <input type="hidden" name="user_code" value={userCode} />
 
-        <div className="panel">
-          {pickerProviders.length > 0 ? (
-            <ConsentModelChoice
-              idPrefix="device"
-              appName={client.name}
-              providers={pickerProviders}
-              globalProvider={globalProvider}
-              globalModel={global?.model ?? null}
-              globalLabel={global ? providerLabel(global.provider) : null}
-              overrideProvider={override?.provider ?? null}
-              overrideModel={override?.model ?? null}
-              overrideAllowsHint={override?.allow_model_hint === true}
-              hasOverride={Boolean(override)}
-            />
-          ) : (
-            <>
-              <p className="label" style={{ marginBottom: "0.35rem" }}>
-                Model it will use
-              </p>
-              <p className="fine" style={{ margin: 0 }}>
-                You have not connected a provider key yet, so there is nothing to
-                choose between. Approving now is fine, but calls will fail until you
-                connect one.
-              </p>
-            </>
-          )}
-        </div>
+        {requires && requirementState !== "none" ? (
+          <ConsentRequirements
+            state={requirementState}
+            appName={client.name}
+            requires={requires}
+            choice={choice}
+            eligible={eligible}
+            connectedCount={connected.length}
+            connectedNames={connectedNames}
+            idPrefix="device-eligible"
+            hasOverride={Boolean(override)}
+          />
+        ) : null}
+
+        {requirementState === "none" ? (
+          <div className="panel">
+            {pickerProviders.length > 0 ? (
+              <ConsentModelChoice
+                idPrefix="device"
+                appName={client.name}
+                providers={pickerProviders}
+                globalProvider={globalProvider}
+                globalModel={global?.model ?? null}
+                globalLabel={global ? providerLabel(global.provider) : null}
+                overrideProvider={override?.provider ?? null}
+                overrideModel={override?.model ?? null}
+                overrideAllowsHint={override?.allow_model_hint === true}
+                hasOverride={Boolean(override)}
+              />
+            ) : (
+              <>
+                <p className="label" style={{ marginBottom: "0.35rem" }}>
+                  Model it will use
+                </p>
+                <p className="fine" style={{ margin: 0 }}>
+                  You have not connected a provider key yet, so there is nothing to
+                  choose between. Approving now is fine, but calls will fail until you
+                  connect one.
+                </p>
+              </>
+            )}
+          </div>
+        ) : null}
 
         <div className="row" style={{ paddingTop: "0.5rem" }}>
-          <button className="btn" formAction={approveDevice}>
-            Approve
-          </button>
+          {requirementState === "blocked" ? null : (
+            <button className="btn" formAction={approveDevice}>
+              Approve
+            </button>
+          )}
           <button className="btn btn-quiet" formAction={denyDevice}>
-            Not now
+            {requirementState === "blocked" ? "Go back" : "Not now"}
           </button>
         </div>
       </form>
 
-      <p className="fine">
-        Signed in as {user.email}. Your answer above becomes this tool&apos;s own
-        setting, and you can revoke or change it on its own from your{" "}
-        <Link href="/dashboard">dashboard</Link> whenever you want.
-      </p>
+      {requirementState === "qualifies" || requirementState === "blocked" ? (
+        <p className="fine">
+          Signed in as {user.email}. You can revoke this tool on its own from your{" "}
+          <Link href="/dashboard">dashboard</Link> whenever you want.
+        </p>
+      ) : (
+        <p className="fine">
+          Signed in as {user.email}. Your answer above becomes this tool&apos;s own
+          setting, and you can revoke or change it on its own from your{" "}
+          <Link href="/dashboard">dashboard</Link> whenever you want.
+        </p>
+      )}
     </Frame>
   );
 }

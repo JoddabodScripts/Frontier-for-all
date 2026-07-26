@@ -64,7 +64,8 @@ you users. If you merely have an opinion about which model is nicer, that is not
 a requirement, and the honest place for it is your own interface.
 
 When a user approves your app, one of three things happens, and the first is by
-far the most common:
+far the most common. This is the same on both consent screens, so a CLI using
+the device flow gets it too:
 
 | What the user sees | When |
 | --- | --- |

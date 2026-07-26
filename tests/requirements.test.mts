@@ -12,7 +12,13 @@ import {
   storedRequirements,
   type Requirements,
 } from "@/lib/capabilities";
-import { chooseModel, type ConnectedProvider, type PreferenceRow } from "@/lib/models";
+import { pickerFromEligible, requirementStateFor } from "@/lib/consent";
+import {
+  chooseModel,
+  type ConnectedProvider,
+  type ModelChoice,
+  type PreferenceRow,
+} from "@/lib/models";
 import { catalogueEntries, providerList } from "@/lib/providers";
 import { sanitizeChatBody } from "@/lib/proxy/body";
 
@@ -157,6 +163,91 @@ test("a context requirement excludes only models that publish a smaller window",
 test("eligibleFrom returns everything when nothing is required", () => {
   const entries = catalogueEntries(["groq"]);
   assert.equal(eligibleFrom(entries, null).length, entries.length);
+});
+
+/* ------------------------------------------------------------------ *
+ * The three consent states
+ * ------------------------------------------------------------------ */
+
+function choiceOf(eligible: boolean, missing: string[] = []): ModelChoice {
+  return {
+    provider: "groq",
+    model: "llama-3.3-70b-versatile",
+    source: "user_default",
+    eligible,
+    missing,
+  };
+}
+
+test("a client that declared nothing gets the ordinary consent screen", () => {
+  assert.equal(
+    requirementStateFor({ requires: null, choice: choiceOf(true), eligible: [] }),
+    "none",
+  );
+});
+
+test("the qualifying case wins even when other models would also qualify", () => {
+  // The common case, and the one that must not prompt.
+  assert.equal(
+    requirementStateFor({
+      requires: { tools: true },
+      choice: choiceOf(true),
+      eligible: catalogueEntries(["groq"]),
+    }),
+    "qualifies",
+  );
+});
+
+test("a picker is offered only when the default fails and something else qualifies", () => {
+  assert.equal(
+    requirementStateFor({
+      requires: { vision: true },
+      choice: choiceOf(false, ["vision"]),
+      eligible: catalogueEntries(["groq"]).slice(0, 2),
+    }),
+    "choose",
+  );
+});
+
+test("nothing eligible blocks approval, including when no provider is connected", () => {
+  assert.equal(
+    requirementStateFor({
+      requires: { vision: true },
+      choice: choiceOf(false, ["vision"]),
+      eligible: [],
+    }),
+    "blocked",
+  );
+
+  // No connected provider means resolveModelChoice returns null. Still blocked,
+  // and the copy points at connecting one.
+  assert.equal(
+    requirementStateFor({ requires: { tools: true }, choice: null, eligible: [] }),
+    "blocked",
+  );
+});
+
+test("the picker offers only eligible models, grouped by provider", () => {
+  const eligible = eligibleFrom(catalogueEntries(["groq", "mistral"]), {
+    context_window: 131_072,
+  });
+  const picker = pickerFromEligible(eligible);
+
+  const offered = picker.flatMap((provider) => provider.models.map((m) => m.id));
+  assert.deepEqual(
+    offered.sort(),
+    eligible.map((entry) => entry.model).sort(),
+    "nothing is offered that was not eligible",
+  );
+
+  for (const provider of picker) {
+    // A provider's real default may be one of the models that did not qualify,
+    // so the stand-in default has to be one that did.
+    assert.ok(
+      provider.models.some((model) => model.id === provider.defaultModel),
+      `${provider.id} defaults to a model it actually offers`,
+    );
+  }
 });
 
 /* ------------------------------------------------------------------ *
