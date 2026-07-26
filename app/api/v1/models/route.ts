@@ -2,7 +2,7 @@ import { proxyError } from "@/lib/oauth/errors";
 import { allowedOrigins } from "@/lib/oauth/clients";
 import { corsHeadersFor, preflightAnyRegisteredOrigin } from "@/lib/oauth/cors";
 import { authenticateAccessToken, bearerFromRequest } from "@/lib/oauth/tokens";
-import { resolveModelChoice } from "@/lib/models";
+import { capabilitiesFor, resolveModelChoice } from "@/lib/models";
 import { getProvider } from "@/lib/providers";
 
 export const runtime = "nodejs";
@@ -55,6 +55,12 @@ export async function GET(request: Request) {
 
   const adapter = getProvider(choice.provider);
 
+  // Absent rather than empty when there is nothing confirmed to say. A partner
+  // reading `capabilities` and finding no key learns "Frontier does not know",
+  // which is true; an empty object would read as "it can do nothing", which is
+  // not.
+  const capabilities = capabilitiesFor(choice.provider, choice.model);
+
   return Response.json(
     {
       object: "list",
@@ -67,6 +73,7 @@ export async function GET(request: Request) {
             provider: choice.provider,
             chosen_by: "user",
             source: choice.source,
+            ...(capabilities ? { capabilities } : {}),
             note: "The person who signed in picked this on their Frontier dashboard. A model named in a request body is ignored unless they turned hints on for this app.",
           },
         },

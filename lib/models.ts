@@ -1,6 +1,7 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
 import { getProvider, groq } from "@/lib/providers";
+import type { Capabilities } from "@/lib/providers/types";
 
 /**
  * Model selection belongs to the user.
@@ -36,6 +37,29 @@ export type ConnectedProvider = {
   provider: string;
   priority: number;
 };
+
+/**
+ * What Frontier knows a model can do.
+ *
+ * `null` covers both of the ways there is nothing to say: a provider or model
+ * that is not in a catalogue at all, and a catalogued model whose capabilities
+ * were never confirmed. Neither is an error. A user can hold a preference for a
+ * model that has since left its provider's catalogue, and that model still runs
+ * — see `modelForProvider` — so this has to answer quietly rather than throw.
+ *
+ * Callers must read `null`, and any absent field on a returned object, as
+ * unknown. Never as false.
+ */
+export function capabilitiesFor(
+  provider: string,
+  modelId: string,
+): Capabilities | null {
+  const adapter = getProvider(provider);
+  if (!adapter) return null;
+
+  const spec = adapter.models.find((model) => model.id === modelId);
+  return spec?.capabilities ?? null;
+}
 
 export async function loadPreferences(userId: string): Promise<{
   global: PreferenceRow | null;

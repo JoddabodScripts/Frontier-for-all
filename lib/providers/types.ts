@@ -7,10 +7,40 @@
  * the proxy.
  */
 
+/**
+ * What a model can do, as the provider publishes it.
+ *
+ * **An absent field means UNKNOWN, and unknown must never be treated as
+ * false.** Every consumer of this type in the codebase depends on that reading,
+ * so it is worth saying why rather than only that.
+ *
+ * These catalogues are curated by hand and lag the providers, which means a
+ * missing key is the normal state of affairs rather than an oversight. Reading
+ * a missing key as `false` would quietly hide a model a user has connected and
+ * can legitimately run, and the user would have no way to tell why. Reading it
+ * as `true` would promise a partner something the provider may refuse
+ * mid-request. So a value that could not be confirmed against the provider's
+ * own documentation is left out entirely, and "unknown" is carried all the way
+ * through eligibility rather than collapsed into a boolean at the edges.
+ *
+ * The practical consequence, stated once here and enforced in
+ * `lib/capabilities.ts`: a model with no capability data satisfies every
+ * requirement a partner can declare.
+ */
+export type Capabilities = {
+  tools?: boolean;
+  context_window?: number;
+  streaming?: boolean;
+  json_mode?: boolean;
+  vision?: boolean;
+};
+
 export type ModelSpec = {
   id: string;
   label: string;
   note: string;
+  /** Absent, or any absent field within it, means unknown. Never false. */
+  capabilities?: Capabilities;
 };
 
 /**
