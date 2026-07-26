@@ -15,6 +15,13 @@ sites and CLIs, and proxies the model calls.
 lives on the Frontier dashboard, not with whatever site or tool someone is
 signed in to.
 
+An app may declare what it *needs* from a model — tool calling, a minimum
+context window — and the consent screen states that in plain words before
+anyone approves it. A declaration narrows the models that qualify; it never
+picks one, and it cannot name a provider or a model id. If a request arrives for
+a model that does not qualify, Frontier returns a 409 addressed to the user
+before spending any of their quota.
+
 Live at https://frontier-for-all.vercel.app
 
 ## Try it in one command
@@ -94,6 +101,7 @@ app/
   api/v1/models/                  the one model this user chose for you
 lib/
   models.ts                       where the user's model choice is enforced
+  capabilities.ts                 what an app may require, and what it may not
   providers/                      the adapter layer, four providers wired
   oauth/                          clients, tokens, device flow, CORS, errors
   proxy/                          request allow list, usage extraction

@@ -86,7 +86,14 @@ export async function registerClient(formData: FormData) {
       is_device_client: isDevice,
       client_type: confidential ? "confidential" : "public",
       client_secret_hash: secret ? sha256Hex(secret) : null,
-      requires,
+      // Only named when there is something to store. The column default is
+      // already null, so writing it explicitly buys nothing, and leaving it out
+      // means registering an application still works against a database where
+      // 0001_oauth_clients_requires.sql has not been applied yet. Declaring a
+      // requirement on such a database fails loudly, which is the right way
+      // round: the common path keeps working and the missing migration surfaces
+      // to whoever is actually using the new feature.
+      ...(requires ? { requires } : {}),
       created_by: user.id,
     })
     .select("id")

@@ -234,9 +234,21 @@ Order of resolution:
    there is no path that sets it except the user's own checkbox for that app.
 5. Only if it is true, and only then, does the `model` field from the request
    body replace the chosen model.
+6. Read the capability requirements the client declared, if any, and compare them
+   against what the catalogue publishes about whichever model won. This does not
+   change the model. It attaches a verdict to it: `eligible`, and the list of
+   requirements the model is published as not meeting.
 
-Two properties follow, and both are true in the code rather than only in this
-document:
+Step six is the only place a partner has any say at all, and it is worth being
+precise about how little. A requirement can narrow the set of models Frontier
+will run for that app; it cannot pick from the set, and it cannot express a
+provider or a model id, because every requirement key is also a key of the
+`Capabilities` type and that is checked at compile time in `lib/capabilities.ts`.
+A model whose capabilities are unknown satisfies every requirement, which is the
+same lag-tolerance that keeps a retired model selectable.
+
+Three properties follow, and all three are true in the code rather than only in
+this document:
 
 - The `model` field is deliberately absent from the forwarded-fields allow list
   in `lib/proxy/body.ts`. The proxy sets `model` itself from the resolved
@@ -244,6 +256,9 @@ document:
   the one explicit branch above.
 - A hint selects a model, never a provider. Nothing a partner sends can move a
   user's traffic to a different provider or a different key.
+- A declared requirement is read after the model has been chosen, never before.
+  A hinted model is checked against the requirements too, so declaring a
+  capability narrows what a hint can do rather than widening it.
 
 Every audit row records `model_source`, so a user can see which of the three
 paths ran for any call.
@@ -263,19 +278,32 @@ paths ran for any call.
 5. **Spend rate limit budget.** An atomic Postgres function increments a fixed
    window counter and returns the remaining allowance, or -1 when over.
 6. **Resolve the model.** From the user's preferences, as above.
-7. **Build the provider chain.** The chosen provider first, then anything else
+7. **Check the declared capabilities.** If the client declared requirements and
+   the resolved model is published as not meeting them, stop with a 409 whose
+   body is addressed to the user rather than the developer, and deep links to
+   that app's row on their dashboard. Before the chain is built and before any
+   key is decrypted, so a refusal costs the user no quota.
+8. **Build the provider chain.** The chosen provider first, then anything else
    the user has connected, in their stored priority order.
-8. **Decrypt.** `reveal_provider_key` for the current provider in the chain.
-9. **Call upstream.** On a 429 with another provider left in the chain, move on
-   to the next one. On any other error, return it.
-10. **Stream through.** The response body is piped straight to the caller. A
+9. **Decrypt.** `reveal_provider_key` for the current provider in the chain.
+10. **Call upstream.** On a 429 with another provider left in the chain, move on
+    to the next one. On any other error, return it.
+11. **Stream through.** The response body is piped straight to the caller. A
     transform in the middle copies every byte untouched and reads only the
     `usage` block from the final SSE chunk.
-11. **Audit.** One metadata row, written when the stream closes.
+12. **Audit.** One metadata row, written when the stream closes.
+
+The 409 in step seven is a deliberate exception to the rule that Frontier does
+not second-guess a provider. Everywhere else an unknown capability is treated as
+workable and the provider gets to answer for itself; here, a capability the
+catalogue positively records as absent is refused locally, because the
+alternative is spending a request from someone's free tier to be told the same
+thing less clearly.
 
 The provider adapter layer is a small interface in `lib/providers/types.ts`.
 Each provider is an `openAiCompatibleAdapter`: a base URL, a curated model
-catalogue, and the published shape of its free tier. Groq, Cerebras, Mistral and
+catalogue with whatever the provider publishes about what each model can do, and
+the published shape of its free tier. Groq, Cerebras, Mistral and
 OpenRouter are all registry entries. Adding a fifth is another entry, not a
 change to the proxy.
 
