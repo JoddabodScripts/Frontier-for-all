@@ -399,10 +399,19 @@ npm install
 npm run dev
 ```
 
-The four migrations in the repository history are already applied to the
-Supabase project. They are, in order: core schema, rate limits and vault
-alerting, vault wrapper functions, row level security, plus one small addition
-linking authorization codes to token families.
+The schema, RLS policies, and the SQL functions referenced throughout this
+document (`store_provider_key`, `reveal_provider_key`, `delete_provider_key`,
+`consume_rate_limit`, `check_vault_access_anomaly`,
+`purge_expired_frontier_state`, `frontier_usage_summary`) live in the Supabase
+project itself, applied by hand through the SQL editor. **They are not
+migration files in this repository** — there is no `supabase/migrations`
+directory and no `.sql` file checked in anywhere in this codebase's history.
+Everything the application code expects of the database (table and column
+names, function signatures, RLS behavior) is documented above and inferable
+from the call sites in `lib/`, `app/api/`, and `app/dashboard/`, but the SQL
+itself is not source-controlled. Point a fresh Supabase project at this app
+without first recreating that schema by hand and every route that touches the
+database will fail.
 
 Housekeeping: `purge_expired_frontier_state()` deletes expired codes, stale rate
 limit windows, and vault access rows over 30 days old. It runs daily via the
@@ -422,6 +431,12 @@ route returns 500, including static pages. `publicSupabaseConfig()` in
 `lib/supabase/env.ts` names the missing variable rather than letting Supabase's
 generic message through. `NEXT_PUBLIC_` values are baked in at build time, so
 setting them requires a redeploy, not a restart.
+
+If `NEXT_PUBLIC_SITE_URL` is left pointing at localhost on a build that is
+plainly running on Vercel, `env.siteUrl` in `lib/config.ts` overrides it with
+`VERCEL_PROJECT_PRODUCTION_URL` instead and logs a warning, rather than sending
+users to a dead address. This only fires when the configured value actually
+looks like localhost; a wrong-but-live URL is not second-guessed.
 
 **Auth URLs, in Supabase.** Authentication, then URL Configuration.
 

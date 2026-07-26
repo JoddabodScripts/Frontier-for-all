@@ -94,7 +94,7 @@ app/
   api/v1/models/                  the one model this user chose for you
 lib/
   models.ts                       where the user's model choice is enforced
-  providers/                      the adapter layer, Groq today
+  providers/                      the adapter layer, four providers wired
   oauth/                          clients, tokens, device flow, CORS, errors
   proxy/                          request allow list, usage extraction
   supabase/                       browser, server, and service role clients
